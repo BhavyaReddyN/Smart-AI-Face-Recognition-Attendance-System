@@ -53,32 +53,80 @@ class ScheduleManager:
         start_time: str,
         end_time: str,
         faculty_phone: str = "",
+        faculty_id: str = "",
     ) -> int:
         """Adds a new subject period slot to the timetable."""
+        try:
+            start = datetime.strptime(start_time.strip(), "%H:%M")
+            end = datetime.strptime(end_time.strip(), "%H:%M")
+        except ValueError as exc:
+            raise ValueError("Class times must use HH:MM 24-hour format.") from exc
+        if end <= start:
+            raise ValueError("Class end time must be later than its start time.")
+        day = day_of_week.strip().capitalize()
+        if day not in DAYS_OF_WEEK:
+            raise ValueError("Choose a valid weekday.")
+        if not period_name.strip() or not subject_name.strip():
+            raise ValueError("Period and subject names are required.")
+
         with self.db._get_connection() as conn:
             cursor = conn.cursor()
+            if faculty_id:
+                cursor.execute(
+                    "SELECT faculty_id FROM faculty WHERE LOWER(faculty_id) = LOWER(?)",
+                    (faculty_id.strip(),),
+                )
+                faculty_row = cursor.fetchone()
+                if faculty_row is None:
+                    raise ValueError(f"Faculty account '{faculty_id}' does not exist.")
+                faculty_id = faculty_row["faculty_id"]
+                overlap_query = """
+                    SELECT 1 FROM timetable
+                    WHERE day_of_week = ?
+                      AND start_time < ? AND end_time > ?
+                      AND (faculty_id = ? OR (faculty_id IS NULL AND faculty_phone = ?))
+                    LIMIT 1
+                """
+                cursor.execute(
+                    overlap_query,
+                    (day, end.strftime("%H:%M"), start.strftime("%H:%M"), faculty_id, faculty_phone),
+                )
+                if cursor.fetchone():
+                    raise ValueError("This slot overlaps another class in your timetable.")
             cursor.execute("""
-                INSERT INTO timetable (day_of_week, period_name, subject_code, subject_name, department, start_time, end_time, faculty_phone)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO timetable (day_of_week, period_name, subject_code, subject_name, department, start_time, end_time, faculty_phone, faculty_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
-                day_of_week.strip().capitalize(),
+                day,
                 period_name.strip(),
                 subject_code.strip().upper(),
                 subject_name.strip(),
                 department.strip(),
-                start_time.strip(),
-                end_time.strip(),
+                start.strftime("%H:%M"),
+                end.strftime("%H:%M"),
                 faculty_phone.strip(),
+                faculty_id.strip(),
             ))
             slot_id = cursor.lastrowid
             conn.commit()
             return slot_id
 
-    def delete_slot(self, slot_id: int) -> bool:
+    def delete_slot(
+        self, slot_id: int, faculty_id: Optional[str] = None, faculty_phone: Optional[str] = None
+    ) -> bool:
         """Removes a period slot from the timetable."""
         with self.db._get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("DELETE FROM timetable WHERE id = ?", (slot_id,))
+            query = "DELETE FROM timetable WHERE id = ?"
+            params = [slot_id]
+            if faculty_id is not None:
+                if faculty_phone is not None:
+                    query += " AND (faculty_id = ? OR (faculty_id IS NULL AND faculty_phone = ?))"
+                    params.extend([faculty_id, faculty_phone])
+                else:
+                    query += " AND faculty_id = ?"
+                    params.append(faculty_id)
+            cursor.execute(query, params)
             deleted = cursor.rowcount > 0
             conn.commit()
             return deleted
@@ -88,6 +136,7 @@ class ScheduleManager:
         department: Optional[str] = None,
         faculty_phone: Optional[str] = None,
         subject_name: Optional[str] = None,
+        faculty_id: Optional[str] = None,
     ) -> List[dict]:
         """Fetches scheduled periods ordered by day and start time."""
         query = "SELECT * FROM timetable WHERE 1=1"
@@ -95,7 +144,14 @@ class ScheduleManager:
         if department and department != "All":
             query += " AND (department = ? OR department = 'General')"
             params.append(department)
-        if faculty_phone:
+        if faculty_id:
+            if faculty_phone is not None:
+                query += " AND (faculty_id = ? OR (faculty_id IS NULL AND faculty_phone = ?))"
+                params.extend([faculty_id, faculty_phone])
+            else:
+                query += " AND faculty_id = ?"
+                params.append(faculty_id)
+        elif faculty_phone:
             query += " AND (faculty_phone = ? OR faculty_phone = '')"
             params.append(faculty_phone)
         if subject_name and subject_name != "All":
@@ -122,6 +178,7 @@ class ScheduleManager:
         department: Optional[str] = None,
         faculty_phone: Optional[str] = None,
         subject_name: Optional[str] = None,
+        faculty_id: Optional[str] = None,
     ) -> List[dict]:
         """Fetches timetable slots for a specific day of the week."""
         query = "SELECT * FROM timetable WHERE LOWER(day_of_week) = LOWER(?)"
@@ -129,7 +186,14 @@ class ScheduleManager:
         if department and department != "All":
             query += " AND (department = ? OR department = 'General')"
             params.append(department)
-        if faculty_phone:
+        if faculty_id:
+            if faculty_phone is not None:
+                query += " AND (faculty_id = ? OR (faculty_id IS NULL AND faculty_phone = ?))"
+                params.extend([faculty_id, faculty_phone])
+            else:
+                query += " AND faculty_id = ?"
+                params.append(faculty_id)
+        elif faculty_phone:
             query += " AND (faculty_phone = ? OR faculty_phone = '')"
             params.append(faculty_phone)
         if subject_name and subject_name != "All":
@@ -149,6 +213,7 @@ class ScheduleManager:
         faculty_phone: Optional[str] = None,
         subject_name: Optional[str] = None,
         dt: Optional[datetime] = None,
+        faculty_id: Optional[str] = None,
     ) -> Optional[dict]:
         """Determines active period based on wall-clock time."""
         now = dt or datetime.now()
@@ -159,6 +224,7 @@ class ScheduleManager:
             day_of_week=day_name,
             department=department,
             faculty_phone=faculty_phone,
+            faculty_id=faculty_id,
             subject_name=subject_name,
         )
         for slot in slots:
@@ -172,6 +238,7 @@ class ScheduleManager:
         faculty_phone: Optional[str] = None,
         subject_name: Optional[str] = None,
         dt: Optional[datetime] = None,
+        faculty_id: Optional[str] = None,
     ) -> Optional[dict]:
         """Finds next upcoming period today."""
         now = dt or datetime.now()
@@ -182,6 +249,7 @@ class ScheduleManager:
             day_of_week=day_name,
             department=department,
             faculty_phone=faculty_phone,
+            faculty_id=faculty_id,
             subject_name=subject_name,
         )
         for slot in slots:
@@ -193,8 +261,9 @@ class ScheduleManager:
         self,
         department: Optional[str] = None,
         faculty_phone: Optional[str] = None,
+        faculty_id: Optional[str] = None,
     ) -> List[str]:
         """Returns unique subject names currently defined in the database."""
-        slots = self.get_all_slots(department=department, faculty_phone=faculty_phone)
+        slots = self.get_all_slots(department=department, faculty_phone=faculty_phone, faculty_id=faculty_id)
         subjects = sorted(list({s["subject_name"] for s in slots if s.get("subject_name")}))
         return subjects

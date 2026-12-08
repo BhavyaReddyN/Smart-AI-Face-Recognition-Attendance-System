@@ -90,6 +90,7 @@ class GlacialVisualizer:
         is_live: bool = True,
         subject: str = "General",
         period: str = "Period 1",
+        liveness_pending: bool = False,
     ) -> np.ndarray:
         """
         Renders a complete realistic sci-fi glacial AI HUD tag on the detected face.
@@ -98,7 +99,10 @@ class GlacialVisualizer:
         x, y, w, h = face.box
 
         # Theme color choice
-        if not is_live:
+        if liveness_pending:
+            theme_color = cls.CYAN_GLOW
+            status_text = "MOVE SLIGHTLY FOR LIVE CHECK"
+        elif not is_live:
             theme_color = cls.SPOOF_RED
             status_text = "SPOOF ATTACK DETECTED"
         elif match.is_match:

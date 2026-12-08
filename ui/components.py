@@ -1,10 +1,7 @@
-"""
-LPU Solar-Glacial UI Design System.
-Combines Lovely Professional University (LPU) iconic solar branding (#f37023)
-with frosted glacier glassmorphism, aurora cyan glows, and high-tech AI HUD aesthetics.
-"""
+"""Shared styling and UI components for the LPU attendance dashboard."""
 
 import base64
+import html
 from pathlib import Path
 import streamlit as st
 
@@ -23,66 +20,46 @@ def get_round_logo_base64() -> str:
 
 
 def apply_lpu_glacial_css():
-    """Injects high-end LPU Solar-Glacier frosted glassmorphic CSS styles."""
+    """Apply restrained styling while allowing Streamlit's selected theme through."""
     st.markdown("""
         <style>
-            @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
-
-            /* Global Typography & Base */
             html, body, [class*="css"] {
-                font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+                font-family: "Segoe UI", Arial, sans-serif;
             }
 
             .stApp {
-                background: linear-gradient(145deg, #060911 0%, #0c121d 40%, #0a1424 70%, #05080e 100%) !important;
-                background-attachment: fixed;
+                background: transparent !important;
+                color: inherit;
             }
 
-            /* Ambient Solar-Glacial Light Refraction */
             .stApp::before {
-                content: "";
-                position: fixed;
-                top: 0; left: 0; right: 0; height: 380px;
-                background: radial-gradient(ellipse at 25% -10%, rgba(243, 112, 35, 0.12) 0%, transparent 60%),
-                            radial-gradient(ellipse at 75% -10%, rgba(0, 242, 254, 0.10) 0%, transparent 60%);
-                pointer-events: none;
-                z-index: 0;
+                content: none;
             }
 
-            /* Frosted Glacial Glass Card */
             .lpu-card {
-                background: rgba(12, 20, 34, 0.72);
-                backdrop-filter: blur(24px);
-                -webkit-backdrop-filter: blur(24px);
-                border: 1px solid rgba(243, 112, 35, 0.22);
-                border-radius: 16px;
-                padding: 22px 24px;
-                box-shadow: 0 10px 35px 0 rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.12);
-                transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+                background: rgba(127, 127, 127, 0.08);
+                border: 1px solid rgba(127, 127, 127, 0.22);
+                border-radius: 12px;
+                padding: 18px 20px;
+                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+                transition: border-color 0.15s ease;
                 position: relative;
                 overflow: hidden;
             }
 
             .lpu-card:hover {
-                transform: translateY(-3px);
-                border-color: rgba(243, 112, 35, 0.50);
-                box-shadow: 0 14px 44px rgba(243, 112, 35, 0.20), 0 0 20px rgba(0, 242, 254, 0.12);
+                border-color: rgba(243, 112, 35, 0.45);
             }
 
             .lpu-card::after {
-                content: "";
-                position: absolute;
-                top: -50%; left: -50%; width: 200%; height: 200%;
-                background: linear-gradient(45deg, transparent 45%, rgba(255, 255, 255, 0.04) 50%, transparent 55%);
-                pointer-events: none;
-                transform: rotate(30deg);
+                content: none;
             }
 
             .lpu-kpi-title {
-                font-size: 0.80rem;
-                text-transform: uppercase;
-                letter-spacing: 0.12em;
-                color: #a5b4cb;
+                font-size: 0.82rem;
+                letter-spacing: 0.02em;
+                color: inherit;
+                opacity: 0.72;
                 font-weight: 600;
                 margin-bottom: 8px;
                 display: flex;
@@ -91,31 +68,28 @@ def apply_lpu_glacial_css():
             }
 
             .lpu-kpi-val {
-                font-size: 2.3rem;
-                font-weight: 800;
-                background: linear-gradient(135deg, #ffffff 10%, #ffd8be 60%, #f37023 100%);
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
+                font-size: 2rem;
+                font-weight: 700;
+                color: inherit;
+                -webkit-text-fill-color: currentColor;
                 line-height: 1.1;
-                font-family: 'JetBrains Mono', monospace;
             }
 
             .lpu-kpi-sub {
-                font-size: 0.80rem;
-                color: #8ed9ec;
+                font-size: 0.82rem;
+                color: inherit;
+                opacity: 0.72;
                 margin-top: 6px;
                 font-weight: 500;
             }
 
-            /* LPU Header Showcase Banner */
             .lpu-hero-banner {
-                background: linear-gradient(135deg, rgba(243, 112, 35, 0.12) 0%, rgba(12, 22, 38, 0.85) 50%, rgba(0, 242, 254, 0.10) 100%);
-                border: 1px solid rgba(243, 112, 35, 0.35);
-                border-radius: 18px;
-                padding: 22px 28px;
-                margin-bottom: 24px;
-                backdrop-filter: blur(24px);
-                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+                background: rgba(127, 127, 127, 0.08);
+                border: 1px solid rgba(127, 127, 127, 0.22);
+                border-radius: 12px;
+                padding: 14px 18px;
+                margin-bottom: 18px;
+                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
@@ -124,109 +98,110 @@ def apply_lpu_glacial_css():
             }
 
             .lpu-title-glow {
-                font-size: 2.1rem;
-                font-weight: 800;
-                background: linear-gradient(135deg, #ffffff 20%, #ffe2d1 50%, #f37023 100%);
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
-                letter-spacing: -0.02em;
+                font-size: 1.35rem;
+                font-weight: 700;
+                color: inherit;
+                -webkit-text-fill-color: currentColor;
                 margin: 0;
             }
 
             .lpu-sub-brand {
-                font-size: 0.90rem;
-                color: #8ed9ec;
+                font-size: 0.88rem;
+                color: inherit;
+                opacity: 0.72;
                 font-weight: 500;
-                letter-spacing: 0.04em;
                 margin-top: 4px;
             }
 
-            /* AI Status Badges */
             .ai-pill {
                 display: inline-flex;
                 align-items: center;
                 gap: 6px;
-                padding: 5px 14px;
-                border-radius: 30px;
-                font-size: 0.75rem;
-                font-family: 'JetBrains Mono', monospace;
+                padding: 4px 10px;
+                border-radius: 8px;
+                font-size: 0.78rem;
                 font-weight: 600;
-                letter-spacing: 0.05em;
-                text-transform: uppercase;
+                color: inherit;
+                background: rgba(127, 127, 127, 0.10);
+                border: 1px solid rgba(127, 127, 127, 0.22);
             }
 
-            .ai-pill-lpu {
-                background: rgba(243, 112, 35, 0.15);
-                color: #ff8533;
-                border: 1px solid rgba(243, 112, 35, 0.5);
-                box-shadow: 0 0 12px rgba(243, 112, 35, 0.25);
-            }
-
-            .ai-pill-cyan {
-                background: rgba(0, 242, 254, 0.12);
-                color: #00f2fe;
-                border: 1px solid rgba(0, 242, 254, 0.45);
-                box-shadow: 0 0 12px rgba(0, 242, 254, 0.25);
-            }
-
-            .ai-pill-green {
-                background: rgba(56, 239, 125, 0.12);
-                color: #38ef7d;
-                border: 1px solid rgba(56, 239, 125, 0.45);
-                box-shadow: 0 0 12px rgba(56, 239, 125, 0.25);
-            }
-
-            /* Pulsing live dot */
             .pulse-dot-lpu {
-                width: 8px;
-                height: 8px;
+                width: 7px;
+                height: 7px;
                 border-radius: 50%;
                 background: #f37023;
-                box-shadow: 0 0 8px #f37023;
-                animation: lpuPulse 1.8s infinite;
             }
 
-            @keyframes lpuPulse {
-                0% { box-shadow: 0 0 0 0 rgba(243, 112, 35, 0.7); }
-                70% { box-shadow: 0 0 0 10px rgba(243, 112, 35, 0); }
-                100% { box-shadow: 0 0 0 0 rgba(243, 112, 35, 0); }
-            }
-
-            /* Buttons: LPU Solar Ember Glow */
             .stButton > button {
-                background: linear-gradient(135deg, rgba(243, 112, 35, 0.25) 0%, rgba(255, 138, 0, 0.35) 100%) !important;
+                background: #f37023 !important;
                 color: #ffffff !important;
-                border: 1px solid rgba(243, 112, 35, 0.6) !important;
-                border-radius: 12px !important;
+                border: 1px solid #f37023 !important;
+                border-radius: 8px !important;
                 font-weight: 600 !important;
-                padding: 10px 22px !important;
-                box-shadow: 0 4px 18px rgba(243, 112, 35, 0.20) !important;
-                transition: all 0.25s ease !important;
+                padding: 9px 18px !important;
+                box-shadow: none !important;
+                transition: background-color 0.15s ease !important;
             }
 
             .stButton > button:hover {
-                background: linear-gradient(135deg, rgba(243, 112, 35, 0.50) 0%, rgba(255, 138, 0, 0.60) 100%) !important;
-                border-color: #ff8533 !important;
-                box-shadow: 0 0 28px rgba(243, 112, 35, 0.45), 0 0 14px rgba(0, 242, 254, 0.3) !important;
-                transform: translateY(-2px) !important;
+                background: #d95f18 !important;
+                border-color: #d95f18 !important;
+                box-shadow: none !important;
+                transform: none !important;
             }
 
-            /* Sidebar */
             [data-testid="stSidebar"] {
-                background: linear-gradient(180deg, #05080e 0%, #090e18 50%, #060a12 100%) !important;
-                border-right: 1px solid rgba(243, 112, 35, 0.20) !important;
+                background: transparent !important;
+                border-right: 1px solid rgba(127, 127, 127, 0.22) !important;
             }
 
-            /* Inputs & Dropdowns */
             input, select, textarea {
-                background: rgba(10, 18, 30, 0.85) !important;
-                border: 1px solid rgba(243, 112, 35, 0.30) !important;
-                color: #f0f6fc !important;
-                border-radius: 10px !important;
+                background: transparent !important;
+                border: 1px solid rgba(127, 127, 127, 0.35) !important;
+                color: inherit !important;
+                border-radius: 8px !important;
             }
             input:focus, select:focus {
                 border-color: #f37023 !important;
-                box-shadow: 0 0 12px rgba(243, 112, 35, 0.35) !important;
+                box-shadow: 0 0 0 1px #f37023 !important;
+            }
+
+            .stApp [style*="color: #ffffff"],
+            .stApp [style*="color: #bbf0ff"],
+            .stApp [style*="color: #8ed9ec"],
+            .stApp [style*="color: #a5b4cb"],
+            .stApp [style*="color: #38ef7d"],
+            .stApp [style*="color: #00f2fe"],
+            .stApp [style*="color: #64b5f6"] {
+                color: inherit !important;
+            }
+
+            .stApp [style*="color: #ff8533"] {
+                color: #f37023 !important;
+            }
+
+            .stApp [style*="background: rgba(243, 112, 35, 0.12)"],
+            .stApp [style*="background: rgba(0, 242, 254, 0.06)"],
+            .stApp [style*="background: rgba(0, 242, 254, 0.08)"],
+            .stApp [style*="background: rgba(56, 239, 125, 0.06)"] {
+                background: rgba(127, 127, 127, 0.08) !important;
+                border-color: rgba(127, 127, 127, 0.22) !important;
+            }
+
+            .lpu-status-strip {
+                display: flex;
+                gap: 8px;
+                align-items: baseline;
+                padding: 0 0 12px;
+                margin-bottom: 18px;
+                border-bottom: 1px solid rgba(127, 127, 127, 0.22);
+            }
+
+            .lpu-status-strip-label {
+                color: inherit;
+                opacity: 0.7;
+                font-size: 0.85rem;
             }
         </style>
     """, unsafe_allow_html=True)
@@ -234,8 +209,8 @@ def apply_lpu_glacial_css():
 
 def render_lpu_hero_header(faculty_name: str = None, subject_name: str = None):
     """Renders the top branding banner with the single round LPU seal and faculty context."""
-    faculty_badge = f'<div class="ai-pill ai-pill-lpu">👨‍🏫 FACULTY: {faculty_name}</div>' if faculty_name else ''
-    subj_badge = f'<div class="ai-pill ai-pill-cyan">📚 SUBJECT: {subject_name}</div>' if subject_name else ''
+    faculty_badge = f'<div class="ai-pill ai-pill-lpu">👨‍🏫 FACULTY: {html.escape(faculty_name)}</div>' if faculty_name else ''
+    subj_badge = f'<div class="ai-pill ai-pill-cyan">📚 SUBJECT: {html.escape(subject_name)}</div>' if subject_name else ''
     b64 = get_round_logo_base64()
     logo_html = f'<img src="data:image/png;base64,{b64}" width="65" height="65" style="filter: drop-shadow(0 0 12px rgba(243, 112, 35, 0.45)); border-radius: 50%; flex-shrink: 0;" />' if b64 else ''
 
@@ -244,21 +219,18 @@ def render_lpu_hero_header(faculty_name: str = None, subject_name: str = None):
             <div style="display: flex; align-items: center; gap: 18px;">
                 {logo_html}
                 <div>
-                    <div style="font-size: 0.78rem; font-weight: 700; color: #ff8533; letter-spacing: 0.15em; text-transform: uppercase;">
-                        Lovely Professional University • Punjab (India)
+                    <div style="font-size: 0.82rem; font-weight: 600; color: #ff8533;">
+                        Lovely Professional University
                     </div>
-                    <h1 class="lpu-title-glow" style="margin: 2px 0;">Smart AI Face Recognition Attendance System</h1>
+                    <h1 class="lpu-title-glow" style="margin: 2px 0;">Smart Face Recognition Attendance System</h1>
                     <div class="lpu-sub-brand">
-                        Neural 128-D Biometric Engine • Dynamic Subject Timetable • Real-Time Recognition
+                        Manage student attendance and class schedules
                     </div>
                 </div>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
                 {faculty_badge}
                 {subj_badge}
-                <div class="ai-pill ai-pill-green">
-                    ● VISION LIVE
-                </div>
             </div>
         </div>
     """, unsafe_allow_html=True)
@@ -269,31 +241,23 @@ def render_lpu_kpi(title: str, value: str, subtitle: str = "", icon: str = "🎓
     st.markdown(f"""
         <div class="lpu-card" style="border-left: 4px solid {border_color};">
             <div class="lpu-kpi-title">
-                <span>{icon}</span> {title}
+                <span>{html.escape(icon)}</span> {html.escape(title)}
             </div>
             <div class="lpu-kpi-val">
-                {value}
+                {html.escape(value)}
             </div>
-            {f'<div class="lpu-kpi-sub">{subtitle}</div>' if subtitle else ''}
+            {f'<div class="lpu-kpi-sub">{html.escape(subtitle)}</div>' if subtitle else ''}
         </div>
     """, unsafe_allow_html=True)
 
 
-def render_lpu_status_strip(model_name: str = "YuNet DNN + SFace 128D", active_period: str = "Auto-Sync"):
-    """Renders status pills across the top of panels."""
+def render_lpu_status_strip(active_period: str = "Auto-Sync"):
+    """Shows the class period currently selected for attendance."""
     st.markdown(f"""
-        <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 18px; flex-wrap: wrap;">
-            <div class="ai-pill ai-pill-lpu">
-                <span class="pulse-dot-lpu"></span> LPU VISION ENGINE
-            </div>
-            <div class="ai-pill ai-pill-cyan">
-                ⚡ {model_name}
-            </div>
-            <div class="ai-pill ai-pill-green">
-                🛡️ LIVENESS DETECTOR ACTIVE
-            </div>
-            <div class="ai-pill ai-pill-lpu">
-                📅 {active_period}
+        <div class="lpu-status-strip">
+            <span class="lpu-status-strip-label">Current class:</span>
+            <div>
+                {html.escape(active_period)}
             </div>
         </div>
     """, unsafe_allow_html=True)

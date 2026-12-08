@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import Mock
 import numpy as np
 
 from core.database import Database
@@ -14,6 +15,57 @@ from core.schedule_manager import ScheduleManager
 
 
 class TestScheduleAndSubjectAttendance(unittest.TestCase):
+    def test_faculty_scoped_timetable_and_overlap_validation(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db = Database(Path(tmpdir) / "faculty_schedule.db")
+            for faculty_id, phone in (("FAC-1", "9888888881"), ("FAC-2", "9888888882")):
+                db.add_faculty(faculty_id, faculty_id, phone, "CS", "Course", "C101")
+            sched = ScheduleManager(db=db)
+            first = sched.add_slot(
+                day_of_week="Tuesday",
+                period_name="Period 1",
+                subject_code="CSE101",
+                subject_name="Algorithms",
+                department="CSE",
+                start_time="09:00",
+                end_time="10:00",
+                faculty_id="FAC-1",
+            )
+            sched.add_slot(
+                day_of_week="Tuesday",
+                period_name="Period 1",
+                subject_code="IT101",
+                subject_name="Databases",
+                department="IT",
+                start_time="09:00",
+                end_time="10:00",
+                faculty_id="FAC-2",
+            )
+            self.assertEqual(len(sched.get_all_slots(faculty_id="FAC-1")), 1)
+            self.assertFalse(sched.delete_slot(first, faculty_id="FAC-2"))
+            with self.assertRaises(ValueError):
+                sched.add_slot(
+                    day_of_week="Tuesday",
+                    period_name="Lab",
+                    subject_code="CSE102",
+                    subject_name="Networks",
+                    department="CSE",
+                    start_time="09:30",
+                    end_time="10:30",
+                    faculty_id="FAC-1",
+                )
+            with self.assertRaises(ValueError):
+                sched.add_slot(
+                    day_of_week="Tuesday",
+                    period_name="Invalid",
+                    subject_code="CSE102",
+                    subject_name="Networks",
+                    department="CSE",
+                    start_time="10:30",
+                    end_time="10:00",
+                    faculty_id="FAC-1",
+                )
+
     def test_schedule_management(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = Path(tmpdir) / "test_sched.db"
@@ -82,6 +134,7 @@ class TestScheduleAndSubjectAttendance(unittest.TestCase):
             db_path = Path(tmpdir) / "test_sched.db"
             db = Database(db_path=db_path)
             mgr = AttendanceManager(db=db, cooldown_minutes=30)
+            mgr.export_to_csv = Mock()
 
             # Register student
             vec = np.random.randn(128).astype(np.float32)

@@ -11,7 +11,7 @@ Validates:
 import os
 import unittest
 from core.database import Database
-from core.auth_manager import AuthManager, hash_password, verify_password
+from core.auth_manager import AuthManager, hash_password, verify_password, password_policy_error
 
 
 class TestAuthManager(unittest.TestCase):
@@ -44,6 +44,49 @@ class TestAuthManager(unittest.TestCase):
         self.assertFalse(verify_password("WrongPassword!", h1, s1))
         self.assertFalse(verify_password("123456", h1, s1))
         self.assertFalse(verify_password("", h1, s1))
+
+    def test_password_policy_and_duplicate_phone(self):
+        self.assertIsNotNone(password_policy_error("short1"))
+        self.assertIsNotNone(password_policy_error("letters-only-long"))
+        self.assertIsNone(password_policy_error("SecurePass123"))
+
+        first_ok, _, _ = self.auth.register_faculty(
+            faculty_id="FAC-PHONE-1",
+            name="First Faculty",
+            phone_number="9888888881",
+            department="CSE",
+            subject_name="Networks",
+            subject_code="N101",
+            password="SecurePass123",
+        )
+        self.assertTrue(first_ok)
+        second_ok, _, message = self.auth.register_faculty(
+            faculty_id="FAC-PHONE-2",
+            name="Second Faculty",
+            phone_number="9888888881",
+            department="CSE",
+            subject_name="Databases",
+            subject_code="D101",
+            password="SecurePass456",
+        )
+        self.assertFalse(second_ok)
+        self.assertIn("mobile number is already registered", message)
+
+    def test_staff_id_takes_precedence_over_phone_collision(self):
+        id_hash, id_salt = hash_password("FacultyPassword123")
+        phone_hash, phone_salt = hash_password("AnotherPassword456")
+        self.db.add_faculty(
+            "1234567890", "ID Owner", "9000000001", "CSE", "Networks", "N101",
+            id_hash, id_salt,
+        )
+        self.db.add_faculty(
+            "FAC-PHONE", "Phone Owner", "1234567890", "CSE", "Databases", "D101",
+            phone_hash, phone_salt,
+        )
+        ok, profile, _ = self.auth.login("1234567890", "FacultyPassword123")
+        self.assertTrue(ok)
+        self.assertEqual(profile["faculty_id"], "1234567890")
+        self.assertFalse(self.auth.login("1234567890", "AnotherPassword456")[0])
 
     def test_faculty_registration_and_login_success(self):
         """Tests registering a new faculty with custom subject and logging in."""
@@ -110,7 +153,7 @@ class TestAuthManager(unittest.TestCase):
             department="CSE",
             subject_name="Math",
             subject_code="M101",
-            password="Pass1",
+            password="Pass1word123",
         )
         r_ok, _, err = self.auth.register_faculty(
             faculty_id="EMP-DUP",
@@ -119,7 +162,7 @@ class TestAuthManager(unittest.TestCase):
             department="CSE",
             subject_name="Science",
             subject_code="S101",
-            password="Pass2",
+            password="Pass2word123",
         )
         self.assertFalse(r_ok)
         self.assertIn("already registered", err)

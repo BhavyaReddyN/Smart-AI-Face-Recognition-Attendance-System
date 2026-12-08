@@ -7,6 +7,7 @@ computes subject-wise analytics, and exports comprehensive multi-subject reports
 from datetime import datetime, timedelta
 import logging
 from pathlib import Path
+import re
 from typing import Dict, List, Optional, Tuple
 import pandas as pd
 
@@ -73,6 +74,7 @@ class AttendanceManager:
         period: str = "General",
         period_start_time: Optional[str] = None,
         now: Optional[datetime] = None,
+        faculty_id: Optional[str] = None,
     ) -> Tuple[bool, str, Optional[dict]]:
         """
         Marks attendance for a student/employee in a specific subject period.
@@ -84,9 +86,10 @@ class AttendanceManager:
         current_time = now or datetime.now()
         date_str = current_time.strftime("%Y-%m-%d")
 
-        user = self.db.get_user(user_id)
+        user = self.db.get_user(user_id, faculty_id=faculty_id)
         if not user:
             return False, f"User {user_id} not registered in system.", None
+        record_faculty_id = faculty_id or user.get("faculty_id")
 
         # Check last attendance for this user IN THIS SPECIFIC SUBJECT on this day
         last_rec = self.db.get_last_attendance(
@@ -94,6 +97,7 @@ class AttendanceManager:
             date_str=date_str,
             subject=subject,
             period=period,
+            faculty_id=record_faculty_id,
         )
         if last_rec:
             last_ts = datetime.strptime(last_rec["timestamp"], "%Y-%m-%d %H:%M:%S")
@@ -117,6 +121,7 @@ class AttendanceManager:
             subject=subject,
             period=period,
             timestamp=current_time,
+            faculty_id=record_faculty_id,
         )
 
         record = {
@@ -148,12 +153,13 @@ class AttendanceManager:
         subject: Optional[str] = None,
         period: Optional[str] = None,
         department: Optional[str] = None,
+        faculty_id: Optional[str] = None,
     ) -> dict:
         """
         Calculates attendance KPIs with subject and period filtering.
         """
         query_date = date_str or datetime.now().strftime("%Y-%m-%d")
-        all_users = self.db.get_all_users()
+        all_users = self.db.get_all_users(faculty_id=faculty_id)
         if department and department != "All":
             all_users = [u for u in all_users if u.get("department") == department or u.get("department") == "General"]
 
@@ -162,7 +168,8 @@ class AttendanceManager:
             department=department,
             subject=subject if subject != "All" else None,
             period=period if period != "All" else None,
-            limit=10000,
+            limit=None,
+            faculty_id=faculty_id,
         )
 
         present_uids = {rec["user_id"] for rec in records}
@@ -203,52 +210,49 @@ class AttendanceManager:
             "records": records,
         }
 
-    def get_student_subject_analytics(self, department: Optional[str] = None) -> List[dict]:
+    def get_student_subject_analytics(
+        self,
+        department: Optional[str] = None,
+        faculty_id: Optional[str] = None,
+        subject: Optional[str] = None,
+    ) -> List[dict]:
         """
-        Computes overall and per-subject attendance percentages for all enrolled students.
-        Flags students with attendance below 75% threshold.
+        Computes per-subject rates from distinct subject/date/period sessions that
+        have at least one recorded check-in. No attendance rows are treated as sessions.
         """
-        all_users = self.db.get_all_users()
+        all_users = self.db.get_all_users(faculty_id=faculty_id)
         if department and department != "All":
             all_users = [u for u in all_users if u.get("department") == department or u.get("department") == "General"]
 
-        all_records = self.db.get_attendance_records(limit=50000)
+        all_records = self.db.get_attendance_records(
+            limit=None, faculty_id=faculty_id, subject=subject
+        )
 
-        # Distinct dates/sessions per subject
         subject_sessions: Dict[str, set] = {}
-        # Records per (user_id, subject)
-        user_subject_attended: Dict[Tuple[str, str], int] = {}
-        total_user_attended: Dict[str, int] = {}
+        user_subject_sessions: Dict[Tuple[str, str], set] = {}
 
         for r in all_records:
             sb = r.get("subject", "General")
             uid = r["user_id"]
-            d = r["date"]
-
+            session = (r["date"], r.get("period", "General"))
             if sb not in subject_sessions:
                 subject_sessions[sb] = set()
-            subject_sessions[sb].add(d)
+            subject_sessions[sb].add(session)
+            user_subject_sessions.setdefault((uid, sb), set()).add(session)
 
-            pair = (uid, sb)
-            user_subject_attended[pair] = user_subject_attended.get(pair, 0) + 1
-            total_user_attended[uid] = total_user_attended.get(uid, 0) + 1
-
-        total_possible_sessions = sum(len(dates) for dates in subject_sessions.values()) or 1
-
+        total_possible_sessions = sum(len(sessions) for sessions in subject_sessions.values())
         results = []
         for user in all_users:
             uid = user["user_id"]
             name = user["name"]
             dept = user.get("department", "General")
-            attended_total = total_user_attended.get(uid, 0)
-
-            overall_pct = (attended_total / total_possible_sessions) * 100.0 if total_possible_sessions > 0 else 0.0
-
+            attended_total = 0
             # Breakdown per subject
             subj_details = {}
             for sb, dates in subject_sessions.items():
                 conducted = len(dates)
-                attended = user_subject_attended.get((uid, sb), 0)
+                attended = len(user_subject_sessions.get((uid, sb), set()))
+                attended_total += attended
                 rate = (attended / conducted * 100.0) if conducted > 0 else 0.0
                 subj_details[sb] = {
                     "attended": attended,
@@ -256,6 +260,7 @@ class AttendanceManager:
                     "percentage": round(rate, 1),
                 }
 
+            overall_pct = (attended_total / total_possible_sessions * 100.0) if total_possible_sessions else 0.0
             is_shortage = overall_pct < 75.0
 
             results.append({
@@ -270,12 +275,22 @@ class AttendanceManager:
 
         return results
 
-    def export_to_csv(self, date_str: Optional[str] = None, output_path: Optional[Path] = None) -> Path:
+    def export_to_csv(
+        self,
+        date_str: Optional[str] = None,
+        output_path: Optional[Path] = None,
+        subject: Optional[str] = None,
+        period: Optional[str] = None,
+        faculty_id: Optional[str] = None,
+    ) -> Path:
         """Exports attendance records to CSV."""
         query_date = date_str or datetime.now().strftime("%Y-%m-%d")
-        records = self.db.get_attendance_records(date_str=query_date, limit=10000)
+        records = self.db.get_attendance_records(
+            date_str=query_date, subject=subject, period=period, faculty_id=faculty_id, limit=None
+        )
 
-        dest = output_path or (config.ATTENDANCE_LOGS_DIR / f"attendance_{query_date}.csv")
+        suffix = self._export_suffix(subject, period, faculty_id)
+        dest = output_path or (config.ATTENDANCE_LOGS_DIR / f"attendance_{query_date}{suffix}.csv")
         dest.parent.mkdir(parents=True, exist_ok=True)
 
         if not records:
@@ -286,16 +301,25 @@ class AttendanceManager:
             df = pd.DataFrame(records)
             df.columns = [col.replace("_", " ").title() for col in df.columns]
 
+        df = self._sanitize_export_frame(df)
         df.to_csv(dest, index=False)
         return dest
 
-    def export_to_excel(self, date_str: Optional[str] = None, output_path: Optional[Path] = None) -> Path:
+    def export_to_excel(
+        self,
+        date_str: Optional[str] = None,
+        output_path: Optional[Path] = None,
+        subject: Optional[str] = None,
+        period: Optional[str] = None,
+        faculty_id: Optional[str] = None,
+    ) -> Path:
         """Exports multi-sheet styled Excel report with Subject and Period details."""
         query_date = date_str or datetime.now().strftime("%Y-%m-%d")
-        summary = self.get_daily_summary(query_date)
+        summary = self.get_daily_summary(query_date, subject=subject, period=period, faculty_id=faculty_id)
         records = summary["records"]
 
-        dest = output_path or (config.ATTENDANCE_LOGS_DIR / f"attendance_{query_date}.xlsx")
+        suffix = self._export_suffix(subject, period, faculty_id)
+        dest = output_path or (config.ATTENDANCE_LOGS_DIR / f"attendance_{query_date}{suffix}.xlsx")
         dest.parent.mkdir(parents=True, exist_ok=True)
 
         with pd.ExcelWriter(dest, engine="xlsxwriter") as writer:
@@ -308,6 +332,7 @@ class AttendanceManager:
             else:
                 df_records = pd.DataFrame(columns=["User ID", "Name", "Department", "Subject", "Period", "Timestamp", "Status", "Confidence"])
 
+            df_records = self._sanitize_export_frame(df_records)
             df_records.to_excel(writer, sheet_name="Subject Attendance Logs", index=False)
 
             # Sheet 2: Daily KPI Summary
@@ -320,7 +345,8 @@ class AttendanceManager:
                 {"Metric": "On Time (Present)", "Value": summary["present_count"]},
                 {"Metric": "Late Check-ins", "Value": summary["late_count"]},
             ]
-            pd.DataFrame(summary_data).to_excel(writer, sheet_name="Summary KPIs", index=False)
+            summary_frame = self._sanitize_export_frame(pd.DataFrame(summary_data))
+            summary_frame.to_excel(writer, sheet_name="Summary KPIs", index=False)
 
             # Sheet 3: Subject Breakdown
             subj_rows = []
@@ -331,8 +357,26 @@ class AttendanceManager:
                     "On Time": data["on_time"],
                     "Late": data["late"],
                 })
-            pd.DataFrame(subj_rows or [{"Subject": "None", "Total Check-ins": 0, "On Time": 0, "Late": 0}]).to_excel(
-                writer, sheet_name="Subject Breakdown", index=False
+            subject_frame = self._sanitize_export_frame(
+                pd.DataFrame(subj_rows or [{"Subject": "None", "Total Check-ins": 0, "On Time": 0, "Late": 0}])
             )
+            subject_frame.to_excel(writer, sheet_name="Subject Breakdown", index=False)
 
         return dest
+
+    @staticmethod
+    def _export_suffix(subject: Optional[str], period: Optional[str], faculty_id: Optional[str]) -> str:
+        values = [value for value in (faculty_id, subject, period) if value and value != "All"]
+        if not values:
+            return ""
+        slug = "_".join(re.sub(r"[^A-Za-z0-9._-]+", "-", value).strip("-") for value in values)
+        return f"_{slug}"
+
+    @staticmethod
+    def _sanitize_export_frame(frame: pd.DataFrame) -> pd.DataFrame:
+        def safe_cell(value):
+            if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+                return "'" + value
+            return value
+
+        return frame.apply(lambda column: column.map(safe_cell))

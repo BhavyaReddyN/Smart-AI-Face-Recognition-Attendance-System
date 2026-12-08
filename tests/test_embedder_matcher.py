@@ -95,6 +95,18 @@ class TestEmbedderMatcher(unittest.TestCase):
         self.assertEqual(avg.shape, (128,))
         self.assertTrue(np.isclose(np.linalg.norm(avg), 1.0))
 
+    def test_embedder_average_rejects_an_outlier(self):
+        first = np.zeros(128, dtype=np.float32)
+        first[0] = 1.0
+        second = np.zeros(128, dtype=np.float32)
+        second[0] = 0.99
+        second[1] = 0.1
+        outlier = np.zeros(128, dtype=np.float32)
+        outlier[1] = 1.0
+
+        average = FaceEmbedder.average_embeddings([first, second, outlier])
+        self.assertGreater(float(average[0]), 0.99)
+
 
 if __name__ == "__main__":
     unittest.main()
