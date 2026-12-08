@@ -1,1 +1,2 @@
-ID,User ID,Name,Department,Date,Timestamp,Status,Confidence (%),Metric,Subject,Period
+Id,User Id,Name,Department,Date,Timestamp,Status,Confidence,Metric,Subject,Period
+1,U1,User One,CS,2026-11-18,2026-11-18 12:38:54,Late,92.0,cosine,General,General

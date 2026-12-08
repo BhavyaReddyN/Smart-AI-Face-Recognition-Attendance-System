@@ -46,3 +46,9 @@ ehthumbs.db
 # Temporary test databases
 data/test_*.db
 test_*.db
+
+# Local biometric and attendance records
+data/attendance.db
+data/attendance_logs/
+data/faces/
+data/test_portrait.jpg
